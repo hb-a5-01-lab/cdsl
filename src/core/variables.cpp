@@ -1,7 +1,7 @@
 #include "core/variables.hpp"
 
-#include <cstdio>
-#include <print>
+#include <format>
+#include <iostream>
 #include <string>
 #include <unordered_map>
 
@@ -45,9 +45,9 @@ float get_variable(std::string_view name) {
 
 void display_variables() {
     for (const auto& [key, value] : variable_store()) {
-        std::println("{} : {:.6f}", key, value);
+        std::cout << std::format("{} : {:.6f}\n", key, value);
     }
-    std::fflush(stdout);
+    std::cout << std::flush;
 }
 
 void clear_variables() {

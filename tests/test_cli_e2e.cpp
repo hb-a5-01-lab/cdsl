@@ -152,7 +152,8 @@ TEST(CliE2ETest, PipedReplExitClearEofHistoryAndLogs) {
     cdsl::test::TempDir tmp;
     write_example_config(tmp.path());
 
-    // Run 1: CRLF lines, whitespace-trimmed exit, clear, comments, uppercase EXIT (not exit!)
+    // Run 1: CRLF lines, whitespace-trimmed exit, clear, comments, uppercase
+    // EXIT (not exit!)
     const std::string script1 =
         "  \r\n"
         "// ignore\r\n"
@@ -228,7 +229,8 @@ TEST(CliE2ETest, InteractiveTtyHistoryRecallCtrlCAndEof) {
         return pid;
     };
 
-    // Session 1: set command, Ctrl-C on non-empty buffer, Arrow-Up history recall, Ctrl-D EOF
+    // Session 1: set command, Ctrl-C on non-empty buffer, Arrow-Up history
+    // recall, Ctrl-D EOF
     int m1 = -1;
     const pid_t p1 = spawn_tty(m1);
     const std::string banner = read_until_idle(m1, 500);

@@ -17,7 +17,8 @@ std::expected<float, std::string> is_valid_float_value(std::string_view string_v
         return std::unexpected(std::format("invalid value: {}", string_value));
     }
 
-    // std::from_chars does not accept a leading '+'; handle it to match Go's strconv.ParseFloat.
+    // std::from_chars does not accept a leading '+'; handle it to match Go's
+    // strconv.ParseFloat.
     std::string_view parse_slice = string_value;
     if (parse_slice.front() == '+') {
         parse_slice.remove_prefix(1);

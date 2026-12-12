@@ -1,9 +1,8 @@
 #include "instructions/printc.hpp"
 
 #include <algorithm>
-#include <cstdio>
 #include <format>
-#include <print>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -22,23 +21,21 @@ struct ComponentInfo {
 
 void process_printc(const core::Config& config) {
     if (auto port = core::arduino_port(config); !port) {
-        std::println("port = error: {}", port.error());
+        std::cout << "port = error: " << port.error() << '\n';
     } else {
-        std::println("port = \"{}\"", *port);
+        std::cout << "port = \"" << *port << "\"\n";
     }
 
     if (auto baud = core::arduino_baud_rate(config); !baud) {
-        std::println("baud_rate = error: {}", baud.error());
+        std::cout << "baud_rate = error: " << baud.error() << '\n';
     } else {
-        std::println("baud_rate = {}", *baud);
+        std::cout << "baud_rate = " << *baud << '\n';
     }
 
-    std::println("");
-    std::println("Components:");
+    std::cout << "\nComponents:\n";
 
     if (config.components.empty()) {
-        std::println("No components configured");
-        std::fflush(stdout);
+        std::cout << "No components configured\n" << std::flush;
         return;
     }
 
@@ -71,20 +68,20 @@ void process_printc(const core::Config& config) {
         default_width = std::max(default_width, std::to_string(comp.default_value).size());
     }
 
-    std::println("{:<{}} | {:<{}} | {:<{}} | {:<{}}", "c_id", id_width, "c_name", name_width,
-                 "c_range", range_width, "default", default_width);
+    std::cout << std::format("{:<{}} | {:<{}} | {:<{}} | {:<{}}\n", "c_id", id_width, "c_name",
+                             name_width, "c_range", range_width, "default", default_width);
 
     const std::size_t table_width = id_width + 3 + name_width + 3 + range_width + 3 + default_width;
-    std::println("{}", std::string(table_width, '-'));
+    std::cout << std::string(table_width, '-') << '\n';
 
     for (const auto& comp : component_list) {
         const std::string range_value = std::format("{}-{}", comp.min, comp.max);
-        std::println("{:<{}} | {:<{}} | {:<{}} | {:<{}}", comp.id, id_width, comp.name, name_width,
-                     range_value, range_width, comp.default_value, default_width);
+        std::cout << std::format("{:<{}} | {:<{}} | {:<{}} | {:<{}}\n", comp.id, id_width,
+                                 comp.name, name_width, range_value, range_width,
+                                 comp.default_value, default_width);
     }
 
-    std::println("");
-    std::fflush(stdout);
+    std::cout << '\n' << std::flush;
 }
 
 }  // namespace cdsl::instructions

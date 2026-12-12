@@ -93,8 +93,8 @@ TEST(HardwareArduinoTest, AllBaudRatesStartupFlushAndProtocolResponses) {
         char slave_name[256]{};
         ASSERT_EQ(::openpty(&master_fd, &slave_fd, slave_name, nullptr, nullptr), 0);
 
-        // Disable PTY echo before injecting startup noise so master does not read its own noise
-        // back.
+        // Disable PTY echo before injecting startup noise so master does not
+        // read its own noise back.
         termios tty{};
         ASSERT_EQ(::tcgetattr(slave_fd, &tty), 0);
         tty.c_lflag &= ~static_cast<tcflag_t>(ECHO | ICANON);
@@ -212,7 +212,8 @@ TEST(HardwareArduinoTest, PeerHangupDoesNotBusySpin) {
     ::close(slave_fd);
 
     ASSERT_FALSE(res.has_value());
-    // Must fail promptly on peer disconnect rather than spinning for the 5s response timeout
+    // Must fail promptly on peer disconnect rather than spinning for the 5s
+    // response timeout
     EXPECT_LT(elapsed, std::chrono::seconds(2));
 }
 

@@ -5,14 +5,15 @@
 #include <filesystem>
 #include <fstream>
 #include <regex>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "chromix/chromix.hpp"
 #include "core/diagnostics.hpp"
 #include "logging/logger.hpp"
 #include "test_helpers.hpp"
-#include "ui/color.hpp"
 
 namespace {
 
@@ -128,8 +129,15 @@ TEST(LoggingTest, ConcurrentLogWrites) {
     EXPECT_EQ(count, 200);
 }
 
+struct ColorModeResetGuard {
+    ~ColorModeResetGuard() {
+        chromix::set_color_mode(chromix::ColorMode::AUTO);
+    }
+};
+
 TEST(DiagnosticsTest, FormatsDisplaysAndHandlesLoggingFailure) {
     (void)cdsl::logging::close();
+    ColorModeResetGuard color_guard;
 
     EXPECT_EQ(cdsl::core::format_instruction({}), "[]");
     EXPECT_EQ(cdsl::core::format_instruction({"printc"}), "[printc]");
@@ -139,20 +147,41 @@ TEST(DiagnosticsTest, FormatsDisplaysAndHandlesLoggingFailure) {
     cdsl::core::display_instruction({"move", "BASE", "90"});
     EXPECT_EQ(testing::internal::GetCapturedStdout(), "move BASE 90 \n");
 
-    // With logging uninitialized, diagnostics still output and report Logging error on stderr
+    // In ColorMode::AUTO, non-TTY captured streams suppress ANSI color codes.
+    chromix::set_color_mode(chromix::ColorMode::AUTO);
     testing::internal::CaptureStdout();
     testing::internal::CaptureStderr();
     cdsl::core::diagnostics_success("ok", {"set", "A", "1"});
     cdsl::core::diagnostics_error("fail", {"bad"});
-    const std::string out = testing::internal::GetCapturedStdout();
-    const std::string err = testing::internal::GetCapturedStderr();
+    const std::string auto_out = testing::internal::GetCapturedStdout();
+    const std::string auto_err = testing::internal::GetCapturedStderr();
 
-    EXPECT_EQ(out, std::string(cdsl::ui::kGreen) + "[set A 1]: ok" + std::string(cdsl::ui::kReset) +
-                       "\n\n");
-    EXPECT_NE(err.find(std::string(cdsl::ui::kRed) + "[bad]: fail" + std::string(cdsl::ui::kReset) +
-                       "\n\n"),
+    EXPECT_EQ(auto_out, "[set A 1]: ok\n\n");
+    EXPECT_NE(auto_err.find("[bad]: fail\n\n"), std::string::npos);
+    EXPECT_EQ(auto_out.find("\033["), std::string::npos);
+    EXPECT_EQ(auto_err.find("\033["), std::string::npos);
+    EXPECT_NE(auto_err.find("Logging error: logging not initialized: call Init first"),
               std::string::npos);
-    EXPECT_NE(err.find("Logging error: logging not initialized: call Init first"),
+
+    // When ANSI16 is forced, chromix emits green/red ANSI sequences and resets.
+    chromix::set_color_mode(chromix::ColorMode::ANSI16);
+    std::ostringstream expected_ok;
+    expected_ok << chromix::green << "[set A 1]: ok" << chromix::reset << "\n\n";
+    std::ostringstream expected_err;
+    expected_err << chromix::red << "[bad]: fail" << chromix::reset << "\n\n";
+
+    testing::internal::CaptureStdout();
+    testing::internal::CaptureStderr();
+    cdsl::core::diagnostics_success("ok", {"set", "A", "1"});
+    cdsl::core::diagnostics_error("fail", {"bad"});
+    const std::string color_out = testing::internal::GetCapturedStdout();
+    const std::string color_err = testing::internal::GetCapturedStderr();
+
+    EXPECT_EQ(color_out, expected_ok.str());
+    EXPECT_NE(color_out.find("\033[92m"), std::string::npos);
+    EXPECT_NE(color_err.find(expected_err.str()), std::string::npos);
+    EXPECT_NE(color_err.find("\033[91m"), std::string::npos);
+    EXPECT_NE(color_err.find("Logging error: logging not initialized: call Init first"),
               std::string::npos);
 }
 

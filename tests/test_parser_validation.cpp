@@ -23,7 +23,8 @@ TEST(ParserTest, CommentsAndMixedTokens) {
     EXPECT_TRUE(cdsl::core::tokenize("   //attached comment").empty());
     EXPECT_TRUE(cdsl::core::tokenize("  \t// a b c // d").empty());
 
-    // '//' inside a token does not start a comment (matches Go strings.HasPrefix(token, "//"))
+    // '//' inside a token does not start a comment (matches Go
+    // strings.HasPrefix(token, "//"))
     const auto mid = cdsl::core::tokenize("set a//b 10 // trailing");
     ASSERT_EQ(mid.size(), 3u);
     EXPECT_EQ(mid[0], "set");

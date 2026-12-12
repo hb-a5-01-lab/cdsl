@@ -1,10 +1,9 @@
 #include "core/diagnostics.hpp"
 
-#include <cstdio>
-#include <print>
+#include <iostream>
 
+#include "chromix/chromix.hpp"
 #include "logging/logger.hpp"
-#include "ui/color.hpp"
 
 namespace cdsl::core {
 
@@ -22,31 +21,28 @@ std::string format_instruction(const custom_types::Instruction& instruction) {
 
 void display_instruction(const custom_types::Instruction& instruction) {
     for (const auto& token : instruction) {
-        std::print("{} ", token);
+        std::cout << token << ' ';
     }
-    std::println("");
-    std::fflush(stdout);
+    std::cout << '\n' << std::flush;
 }
 
 void diagnostics_error(std::string_view message, const custom_types::Instruction& instruction) {
-    std::println(stderr, "{}{}: {}{}\n", ui::kRed, format_instruction(instruction), message,
-                 ui::kReset);
-    std::fflush(stderr);
+    std::cerr << chromix::red << format_instruction(instruction) << ": " << message
+              << chromix::reset << "\n\n"
+              << std::flush;
 
     if (auto res = logging::log_it(false, message, instruction); !res) {
-        std::println(stderr, "Logging error: {}", res.error());
-        std::fflush(stderr);
+        std::cerr << "Logging error: " << res.error() << '\n' << std::flush;
     }
 }
 
 void diagnostics_success(std::string_view message, const custom_types::Instruction& instruction) {
-    std::println(stdout, "{}{}: {}{}\n", ui::kGreen, format_instruction(instruction), message,
-                 ui::kReset);
-    std::fflush(stdout);
+    std::cout << chromix::green << format_instruction(instruction) << ": " << message
+              << chromix::reset << "\n\n"
+              << std::flush;
 
     if (auto res = logging::log_it(true, message, instruction); !res) {
-        std::println(stderr, "Logging error: {}", res.error());
-        std::fflush(stderr);
+        std::cerr << "Logging error: " << res.error() << '\n' << std::flush;
     }
 }
 

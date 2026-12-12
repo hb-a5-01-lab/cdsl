@@ -20,8 +20,9 @@ void wait_function(std::int64_t delay_ms) {
 }
 
 std::expected<std::int64_t, std::string> float_to_delay_ms(float value) {
-    // 2^63 (9223372036854775808.0f) is exact in IEEE-754 float32; values >= 2^63 or < -2^63
-    // or NaN/Inf trigger undefined behavior when cast to int64_t.
+    // 2^63 (9223372036854775808.0f) is exact in IEEE-754 float32; values >=
+    // 2^63 or < -2^63 or NaN/Inf trigger undefined behavior when cast to
+    // int64_t.
     constexpr float kTwoPow63 = 9223372036854775808.0f;
     if (std::isnan(value) || std::isinf(value) || value < -kTwoPow63 || value >= kTwoPow63) {
         return std::unexpected(std::format("Invalid delay value: {}", core::format_float(value)));

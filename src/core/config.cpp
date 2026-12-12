@@ -16,7 +16,8 @@ namespace {
 
 std::expected<std::int64_t, std::string> parse_xml_int64(std::string_view text,
                                                          std::string_view field) {
-    // Trim leading/trailing ASCII whitespace as Go's xml.Unmarshal does for scalar text.
+    // Trim leading/trailing ASCII whitespace as Go's xml.Unmarshal does for
+    // scalar text.
     while (!text.empty() && (text.front() == ' ' || text.front() == '\t' || text.front() == '\n' ||
                              text.front() == '\r')) {
         text.remove_prefix(1);

@@ -4,7 +4,8 @@
 
 namespace cdsl::instructions {
 
-/// Prints the loaded CDSL configuration in a tabular format sorted by component ID.
+/// Prints the loaded CDSL configuration in a tabular format sorted by component
+/// ID.
 void process_printc(const core::Config& config);
 
 }  // namespace cdsl::instructions

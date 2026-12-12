@@ -1,4 +1,4 @@
-#include <print>
+#include <iostream>
 #include <string_view>
 
 #include "runtime/runtime.hpp"
@@ -6,12 +6,12 @@
 int main(int argc, char* argv[]) {
     if (argc > 1) {
         if (argc == 2 && std::string_view(argv[1]) == "--help") {
-            std::println("Usage: cdsl [--help]");
+            std::cout << "Usage: cdsl [--help]\n";
             return 0;
         }
 
-        std::println(stderr, "Error: Unknown option.");
-        std::println(stderr, "Usage: cdsl [--help]");
+        std::cerr << "Error: Unknown option.\n";
+        std::cerr << "Usage: cdsl [--help]\n";
         return 1;
     }
 

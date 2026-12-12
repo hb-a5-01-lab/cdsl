@@ -74,7 +74,8 @@ TEST_F(ExpressionFixture, DeepNestingDoesNotCrash) {
     ASSERT_TRUE(ok.has_value()) << ok.error();
     EXPECT_FLOAT_EQ(*ok, 42.0f);
 
-    // Pathological nesting (20000 levels) must return a clean error rather than stack overflow
+    // Pathological nesting (20000 levels) must return a clean error rather than
+    // stack overflow
     std::string deep_expr = std::string(20000, '(') + "1" + std::string(20000, ')');
     auto fail = cdsl::core::evaluate_expression(deep_expr);
     ASSERT_FALSE(fail.has_value());

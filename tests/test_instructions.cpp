@@ -230,7 +230,8 @@ TEST_F(InstructionFixture, MoveValidationAndRuntimeCaseInsensitivity) {
     cdsl::runtime::process_instruction(cfg, {"move", "BASE", "#["});
     cdsl::runtime::process_instruction(cfg, {"move", "BASE", "#[1/0]"});
     cdsl::runtime::process_instruction(cfg, {"move", "BASE", "abc"});
-    // Valid boundary passes limit check and fails only on opening nonexistent port
+    // Valid boundary passes limit check and fails only on opening nonexistent
+    // port
     cdsl::runtime::process_instruction(cfg, {"move", "BASE", "$ok_v"});
     cdsl::runtime::process_instruction(cfg, {"move", "BASE", "#[10+20]"});
     cdsl::runtime::process_instruction(cfg, {"bogus", "1"});
@@ -265,8 +266,9 @@ TEST_F(InstructionFixture, ResetAbortsOnFirstFailureAndRespectsOrder) {
     EXPECT_NE(testing::internal::GetCapturedStderr().find("No valid components available to reset"),
               std::string::npos);
 
-    // Multi-component reset aborts cleanly on first component failure without sleeping 2s.
-    // FIRST has id=1 (lower than SECOND id=5) and an out-of-range default so it fails immediately.
+    // Multi-component reset aborts cleanly on first component failure without
+    // sleeping 2s. FIRST has id=1 (lower than SECOND id=5) and an out-of-range
+    // default so it fails immediately.
     cdsl::core::Config cfg;
     cfg.arduino.port = "/dev/nonexistent_cdsl_port";
     cfg.arduino.baud_rate = 9600;

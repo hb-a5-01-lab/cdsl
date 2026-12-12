@@ -7,10 +7,9 @@
 
 #include <cerrno>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <format>
-#include <print>
+#include <iostream>
 #include <span>
 #include <thread>
 
@@ -257,8 +256,7 @@ std::expected<void, std::string> send_command_with_delay(const core::Config& con
     }
 
     // Many Arduino boards reset when a serial connection is opened.
-    std::println("Waiting for Arduino to initialize...");
-    std::fflush(stdout);
+    std::cout << "Waiting for Arduino to initialize...\n" << std::flush;
     if (init_delay > std::chrono::milliseconds::zero()) {
         std::this_thread::sleep_for(init_delay);
     }
@@ -270,23 +268,20 @@ std::expected<void, std::string> send_command_with_delay(const core::Config& con
 
     // Format: <component_id> <float_value>\n
     const std::string command = std::format("{} {:.6f}\n", *comp_id, value);
-    std::print("Sending: {}", command);
-    std::fflush(stdout);
+    std::cout << "Sending: " << command << std::flush;
 
     if (auto wr_res = write_all(serial.get(), command); !wr_res) {
         return std::unexpected(std::format("send command to Arduino: {}", wr_res.error()));
     }
 
-    std::println("Waiting for Arduino response...");
-    std::fflush(stdout);
+    std::cout << "Waiting for Arduino response...\n" << std::flush;
 
     auto response = read_line(serial.get());
     if (!response) {
         return std::unexpected(std::format("receive Arduino response: {}", response.error()));
     }
 
-    std::println("Received: {}", *response);
-    std::fflush(stdout);
+    std::cout << "Received: " << *response << '\n' << std::flush;
 
     if (*response == "REJECTED") {
         return std::unexpected(
@@ -298,8 +293,7 @@ std::expected<void, std::string> send_command_with_delay(const core::Config& con
         return std::unexpected(std::format("unexpected Arduino response: \"{}\"", *response));
     }
 
-    std::println("Command acknowledged successfully.");
-    std::fflush(stdout);
+    std::cout << "Command acknowledged successfully.\n" << std::flush;
     return {};
 }
 

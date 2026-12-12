@@ -13,11 +13,12 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <print>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 
+#include "chromix/chromix.hpp"
 #include "core/config.hpp"
 #include "core/diagnostics.hpp"
 #include "core/parser.hpp"
@@ -28,7 +29,6 @@
 #include "instructions/set.hpp"
 #include "instructions/wait.hpp"
 #include "logging/logger.hpp"
-#include "ui/color.hpp"
 
 namespace cdsl::runtime {
 namespace {
@@ -73,8 +73,7 @@ int cdsl_rl_getc(FILE* stream) {
             rl_done = 1;
             return true;
         }
-        std::println("^C");
-        std::fflush(stdout);
+        std::cout << "^C\n" << std::flush;
         rl_replace_line("", 0);
         rl_on_new_line();
         rl_redisplay();
@@ -167,8 +166,7 @@ bool handle_repl_line(const core::Config& config, std::string_view raw_line) {
     }
 
     if (line == "clear") {
-        std::print("\033[2J\033[H");
-        std::fflush(stdout);
+        std::cout << "\033[2J\033[H" << std::flush;
         return true;
     }
 
@@ -224,47 +222,46 @@ void process_instruction(const core::Config& config, const custom_types::Instruc
 void run_interactive_mode() {
     auto config = core::load_config();
     if (!config) {
-        std::println(stderr, "{}", config.error());
+        std::cerr << config.error() << '\n';
         return;
     }
 
     auto home = logging::user_home_dir();
     if (!home) {
-        std::println(stderr, "{}", home.error());
+        std::cerr << home.error() << '\n';
         return;
     }
 
     const std::filesystem::path history_file = *home / ".cdsl_history";
 
     if (auto log_res = logging::init(); !log_res) {
-        std::println(stderr, "{}", log_res.error());
+        std::cerr << log_res.error() << '\n';
         return;
     }
     LoggingSessionGuard log_guard;
 
-    std::println("{}CDSL Interactive Mode{}", ui::kYellow, ui::kReset);
-    std::println("Type `exit` to quit.");
-    std::println("Type `clear` to clear screen.");
-    std::println("");
-    std::fflush(stdout);
+    std::cout << chromix::yellow << "CDSL Interactive Mode" << chromix::reset << '\n'
+              << "Type `exit` to quit.\n"
+              << "Type `clear` to clear screen.\n\n"
+              << std::flush;
 
     if (::isatty(STDIN_FILENO) != 0) {
         using_history();
         read_history(history_file.c_str());
 
         ReadlineSignalGuard rl_guard;
-        const std::string prompt =
-            std::format("\001{}\002cdsl> \001{}\002", ui::kYellow, ui::kReset);
+        std::ostringstream prompt_stream;
+        prompt_stream << '\001' << chromix::yellow << '\002' << "cdsl> " << '\001' << chromix::reset
+                      << '\002';
+        const std::string prompt = prompt_stream.str();
 
         while (true) {
             char* raw = ::readline(prompt.c_str());
             if (raw == nullptr) {
                 if (g_exit_on_sigint) {
-                    std::println("");
-                    std::fflush(stdout);
+                    std::cout << '\n' << std::flush;
                 } else {
-                    std::println("exit");
-                    std::fflush(stdout);
+                    std::cout << "exit\n" << std::flush;
                 }
                 break;
             }
