@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <expected>
 #include <format>
+#include <iostream>
 #include <thread>
 
 #include "core/diagnostics.hpp"
@@ -16,7 +17,24 @@ namespace cdsl::instructions {
 namespace {
 
 void wait_function(std::int64_t delay_ms) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(delay_ms));
+    auto start = std::chrono::steady_clock::now();
+
+    while (true) {
+        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                           std::chrono::steady_clock::now() - start)
+                           .count();
+
+        std::int64_t remaining = delay_ms - elapsed;
+
+        if (remaining <= 0) {
+            break;
+        }
+
+        std::cout << "\rTime left: " << remaining << " ms   " << std::flush;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    std::cout << "\rTime left: 0 ms       \n";
 }
 
 std::expected<std::int64_t, std::string> float_to_delay_ms(float value) {
