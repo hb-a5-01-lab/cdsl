@@ -27,10 +27,7 @@ add_library(cdsl_lib
     src/runtime/runtime.cpp
 )
 
-target_include_directories(cdsl_lib PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
+target_include_directories(cdsl_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(cdsl_lib PUBLIC PkgConfig::PUGIXML PkgConfig::READLINE)
 target_compile_options(cdsl_lib PRIVATE -Wall -Wextra -Wpedantic)
 

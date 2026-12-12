@@ -56,7 +56,7 @@ test: check
 format:
 	@if command -v clang-format >/dev/null 2>&1; then \
 		echo "Formatting C++ files..."; \
-		clang-format -i $$(find src tests -type f \( -name '*.cpp' -o -name '*.hpp' \)); \
+		clang-format -i $$(find include src tests -type f \( -name '*.cpp' -o -name '*.hpp' \)); \
 	else \
 		echo "clang-format not found; skipping formatting."; \
 	fi

@@ -40,8 +40,7 @@ std::expected<bool, std::string> component_exists(const Config& config,
 std::expected<std::uint8_t, std::string> component_id(const Config& config,
                                                       std::string_view component_name);
 
-/// Reports whether value falls within the configured inclusive [min, max]
-/// limits.
+/// Reports whether value falls within the configured inclusive [min, max] limits.
 std::expected<bool, std::string> value_within_limits(const Config& config,
                                                      std::string_view component_name, float value);
 

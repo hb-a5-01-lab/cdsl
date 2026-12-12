@@ -16,8 +16,7 @@ void display_instruction(const custom_types::Instruction& instruction);
 /// Prints a formatted error message to stderr and logs the failed instruction.
 void diagnostics_error(std::string_view message, const custom_types::Instruction& instruction);
 
-/// Prints a formatted success message to stdout and logs the successful
-/// instruction.
+/// Prints a formatted success message to stdout and logs the successful instruction.
 void diagnostics_success(std::string_view message, const custom_types::Instruction& instruction);
 
 }  // namespace cdsl::core
