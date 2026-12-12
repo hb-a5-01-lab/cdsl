@@ -1,3 +1,5 @@
+// https://github.com/kalexion/chromix
+
 #ifndef CHROMIX_HPP
 #define CHROMIX_HPP
 
