@@ -6,15 +6,15 @@ The CDSL interpreter is written in **C++23** and provides an interactive termina
 
 ## Features
 
-* Terminal-based
-* Variables and variable references
-* Arithmetic expressions
-* Configurable hardware components
-* Component value-range validation
-* Robotic movement instructions
-* Command history
-* Input validation and error reporting
-* Serial Communication
+- Terminal-based
+- Variables and variable references
+- Arithmetic expressions
+- Configurable hardware components
+- Component value-range validation
+- Robotic movement instructions
+- Command history
+- Input validation and error reporting
+- Serial Communication
 
 ## Build
 
@@ -22,25 +22,25 @@ The CDSL interpreter is written in **C++23** and provides an interactive termina
 
 Make sure the following tools and libraries are installed:
 
-* C++23 compiler (`g++` or `clang++`)
-* CMake (>= 3.20)
-* Ninja (`ninja-build`)
-* Make
-* `pkg-config`
-* `pugixml` (`libpugixml-dev`)
-* GNU `readline` (`libreadline-dev`)
-* GoogleTest (`libgtest-dev`, optional, for tests)
+- C++23 compiler (`g++` or `clang++`)
+- CMake (>= 3.20)
+- Ninja (`ninja-build`)
+- Make
+- `pkg-config`
+- `pugixml` (`libpugixml-dev`)
+- GNU `readline` (`libreadline-dev`)
+- GoogleTest (`libgtest-dev`, optional, for tests)
 
-| Command          | Description                                                           |
-| ---------------- | --------------------------------------------------------------------- |
+| Command          | Description                                                              |
+| ---------------- | ------------------------------------------------------------------------ |
 | `make`           | Build CDSL (Release) with Ninja and initialize default config if absent. |
-| `make test`      | Build with Ninja and run the CTest/GoogleTest suite.                  |
-| `make check`     | Check that the required build tools are installed.                    |
-| `make clean`     | Remove `build/` and the built `cdsl` binary.                          |
-| `make rebuild`   | Clean and build the project from scratch.                             |
-| `make install`   | Install the `cdsl` binary to `~/.local/bin`.                          |
-| `make uninstall` | Remove the installed `cdsl` binary.                                   |
-| `make config`    | Create the default configuration file if it does not already exist.   |
+| `make test`      | Build with Ninja and run the CTest/GoogleTest suite.                     |
+| `make check`     | Check that the required build tools are installed.                       |
+| `make clean`     | Remove `build/` and the built `cdsl` binary.                             |
+| `make rebuild`   | Clean and build the project from scratch.                                |
+| `make install`   | Install the `cdsl` binary to `~/.local/bin`.                             |
+| `make uninstall` | Remove the installed `cdsl` binary.                                      |
+| `make config`    | Create the default configuration file if it does not already exist.      |
 
 You can also configure, build, and test directly with CMake and Ninja:
 
@@ -50,10 +50,10 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-
 ## Usage
 
 Run:
+
 ```sh
 cdsl
 ```
@@ -65,7 +65,7 @@ CDSL Interactive Mode
 Type `exit` to quit.
 Type `clear` to clear screen.
 
-cdsl>  
+cdsl>
 ```
 
 Instructions can then be entered directly:
@@ -89,11 +89,11 @@ CDSL programs are composed of instructions, with each instruction written on a s
 
 The current instruction set consists of:
 
-* `set` - Create or update a variable
-* `print` - Print a value or variable
-* `move` - Move a component to a specified value
-* `wait` - Pause execution for a specified duration
-* `printc` - Print the loaded configuration
+- `set` - Create or update a variable
+- `print` - Print a value or variable
+- `move` - Move a component to a specified value
+- `wait` - Pause execution for a specified duration
+- `printc` - Print the loaded configuration
 
 Instruction names are **case-sensitive** and should be written in lowercase.
 
@@ -132,8 +132,8 @@ Variables store floating-point values.
 
 Variable names must:
 
-* Start with a letter or `_`
-* Contain only letters, digits, and `_`
+- Start with a letter or `_`
+- Contain only letters, digits, and `_`
 
 Valid:
 
@@ -419,20 +419,17 @@ The hardware configuration specifies the serial port, baud rate, and configured 
 
 The communication protocol uses a fixed-size packet:
 
-```text
-+------------+-----------+-----------+-------------+---------+
-| Start      | Packet ID | Component | Float Value | CRC     |
-| 1 byte     | 2 bytes   | 1 byte    | 4 bytes     | 2 bytes |
-+------------+-----------+-----------+-------------+---------+
-```
+| Start  | Packet ID | Component | Float Value | CRC     |
+| ------ | --------- | --------- | ----------- | ------- |
+| 1 byte | 2 bytes   | 1 byte    | 4 bytes     | 2 bytes |
 
 The packet contains:
 
-* **Start** — Packet start marker (`0xAA`)
-* **Packet ID** — Identifier for the packet
-* **Component** — Numeric component ID
-* **Float Value** — Value associated with the component
-* **CRC** — CRC-16 checksum
+- **Start** — Packet start marker (`0xAA`)
+- **Packet ID** — Identifier for the packet
+- **Component** — Numeric component ID
+- **Float Value** — Value associated with the component
+- **CRC** — CRC-16 checksum
 
 Supported baud rates include:
 
@@ -445,7 +442,6 @@ Supported baud rates include:
 ```
 
 > Rates can be added or removed by altering the code.
-
 
 The serial communication layer is implemented in C++23 and is responsible for formatting and transmitting serial commands.
 
@@ -514,12 +510,12 @@ move BASE $UNKNOWN
 
 These demonstrate errors such as:
 
-* Missing arguments
-* Invalid variable names
-* Invalid numeric values
-* Negative wait durations
-* Undefined variables
-* Invalid expressions
-* Values outside configured component limits
+- Missing arguments
+- Invalid variable names
+- Invalid numeric values
+- Negative wait durations
+- Undefined variables
+- Invalid expressions
+- Values outside configured component limits
 
 Values supplied to `move` are checked against the configured limits of the specified component.
