@@ -1,17 +1,15 @@
 #include <gtest/gtest.h>
-#include <pty.h>
 #include <termios.h>
 #include <unistd.h>
 
 #include <chrono>
-#include <filesystem>
 #include <fstream>
 #include <limits>
+#include <ostream>
 #include <string>
 #include <thread>
 
 #include "core/config.hpp"
-#include "core/variables.hpp"
 #include "hardware/arduino.hpp"
 #include "test_helpers.hpp"
 
@@ -25,46 +23,84 @@ cdsl::core::Config make_cfg(const std::string& port, int baud = 115200, std::uin
     return cfg;
 }
 
-TEST(HardwareArduinoTest, InputAndConfigurationValidation) {
+struct InvalidValueCase {
+    const char* name;
+    float value;
+    const char* expected_substring;
+};
+
+void PrintTo(const InvalidValueCase& c, std::ostream* os) {
+    *os << c.name << " (" << c.value << ")";
+}
+
+struct BadBaudCase {
+    const char* name;
+    int baud_rate;
+};
+
+void PrintTo(const BadBaudCase& c, std::ostream* os) {
+    *os << c.name << " (" << c.baud_rate << ")";
+}
+
+struct ProtocolErrorCase {
+    const char* name;
+    const char* reply;
+    const char* expected_error;
+};
+
+void PrintTo(const ProtocolErrorCase& c, std::ostream* os) {
+    *os << c.name;
+}
+
+template <typename Param>
+std::string ParamName(const ::testing::TestParamInfo<Param>& info) {
+    return info.param.name;
+}
+
+class InvalidValueParamTest : public ::testing::TestWithParam<InvalidValueCase> {};
+
+TEST_P(InvalidValueParamTest, RejectsNonFiniteOrOutOfRangeValues) {
+    const auto& param = GetParam();
     const auto cfg = make_cfg("/dev/nonexistent_cdsl_serial_port");
+    auto res = cdsl::hardware::send_command_with_delay(cfg, "BASE", param.value,
+                                                       std::chrono::milliseconds(0));
+    ASSERT_FALSE(res.has_value());
+    EXPECT_NE(res.error().find(param.expected_substring), std::string::npos) << res.error();
+}
 
-    auto nan_res = cdsl::hardware::send_command_with_delay(
-        cfg, "BASE", std::numeric_limits<float>::quiet_NaN(), std::chrono::milliseconds(0));
-    ASSERT_FALSE(nan_res.has_value());
-    EXPECT_EQ(nan_res.error(), "invalid value: NaN");
+INSTANTIATE_TEST_SUITE_P(
+    HardwareArduino, InvalidValueParamTest,
+    ::testing::Values(
+        InvalidValueCase{"QuietNaN", std::numeric_limits<float>::quiet_NaN(), "invalid value: NaN"},
+        InvalidValueCase{"PosInf", std::numeric_limits<float>::infinity(), "invalid value: +Inf"},
+        InvalidValueCase{"NegInf", -std::numeric_limits<float>::infinity(), "invalid value: -Inf"},
+        InvalidValueCase{"BelowMin", -0.001f, "value must be between 0 and 180:"},
+        InvalidValueCase{"AboveMax", 180.001f, "value must be between 0 and 180:"}),
+    ParamName<InvalidValueCase>);
 
-    auto inf_res = cdsl::hardware::send_command_with_delay(
-        cfg, "BASE", std::numeric_limits<float>::infinity(), std::chrono::milliseconds(0));
-    ASSERT_FALSE(inf_res.has_value());
-    EXPECT_EQ(inf_res.error(), "invalid value: +Inf");
+class UnsupportedBaudRateParamTest : public ::testing::TestWithParam<BadBaudCase> {};
 
-    auto ninf_res = cdsl::hardware::send_command_with_delay(
-        cfg, "BASE", -std::numeric_limits<float>::infinity(), std::chrono::milliseconds(0));
-    ASSERT_FALSE(ninf_res.has_value());
-    EXPECT_EQ(ninf_res.error(), "invalid value: -Inf");
+TEST_P(UnsupportedBaudRateParamTest, RejectsUnsupportedBaudRate) {
+    const auto cfg = make_cfg("/dev/nonexistent", GetParam().baud_rate);
+    auto res =
+        cdsl::hardware::send_command_with_delay(cfg, "BASE", 0.0f, std::chrono::milliseconds(0));
+    ASSERT_FALSE(res.has_value());
+    EXPECT_NE(res.error().find("unsupported baud rate:"), std::string::npos) << res.error();
+}
 
-    auto low_res =
-        cdsl::hardware::send_command_with_delay(cfg, "BASE", -0.001f, std::chrono::milliseconds(0));
-    ASSERT_FALSE(low_res.has_value());
-    EXPECT_NE(low_res.error().find("value must be between 0 and 180:"), std::string::npos);
+INSTANTIATE_TEST_SUITE_P(HardwareArduino, UnsupportedBaudRateParamTest,
+                         ::testing::Values(BadBaudCase{"Zero", 0}, BadBaudCase{"Negative", -9600},
+                                           BadBaudCase{"Baud4800", 4800},
+                                           BadBaudCase{"Arbitrary", 123456}),
+                         ParamName<BadBaudCase>);
 
-    auto high_res = cdsl::hardware::send_command_with_delay(cfg, "BASE", 180.001f,
-                                                            std::chrono::milliseconds(0));
-    ASSERT_FALSE(high_res.has_value());
-    EXPECT_NE(high_res.error().find("value must be between 0 and 180:"), std::string::npos);
+TEST(HardwareArduinoTest, UnknownComponentMissingPortAndNonTtyFile) {
+    const auto cfg = make_cfg("/dev/nonexistent_cdsl_serial_port");
 
     auto bad_comp =
         cdsl::hardware::send_command_with_delay(cfg, "UNKNOWN", 0.0f, std::chrono::milliseconds(0));
     ASSERT_FALSE(bad_comp.has_value());
     EXPECT_NE(bad_comp.error().find("get component ID for \"UNKNOWN\":"), std::string::npos);
-
-    for (int bad_baud : {0, -9600, 4800, 123456}) {
-        const auto bad_baud_cfg = make_cfg("/dev/nonexistent", bad_baud);
-        auto res = cdsl::hardware::send_command_with_delay(bad_baud_cfg, "BASE", 0.0f,
-                                                           std::chrono::milliseconds(0));
-        ASSERT_FALSE(res.has_value());
-        EXPECT_NE(res.error().find("unsupported baud rate:"), std::string::npos);
-    }
 
     auto bad_port =
         cdsl::hardware::send_command_with_delay(cfg, "BASE", 90.0f, std::chrono::milliseconds(0));
@@ -72,7 +108,7 @@ TEST(HardwareArduinoTest, InputAndConfigurationValidation) {
     EXPECT_NE(bad_port.error().find("open serial port \"/dev/nonexistent_cdsl_serial_port\":"),
               std::string::npos);
 
-    // Regular file is not a tty -> configure_serial fails cleanly
+    // Regular file is not a tty -> configure_serial fails cleanly.
     cdsl::test::TempDir tmp;
     const auto regular_file = tmp.path() / "not_a_tty";
     {
@@ -86,151 +122,128 @@ TEST(HardwareArduinoTest, InputAndConfigurationValidation) {
     EXPECT_NE(reg_res.error().find("configure serial port"), std::string::npos);
 }
 
-TEST(HardwareArduinoTest, AllBaudRatesStartupFlushAndProtocolResponses) {
-    for (int baud : {9600, 19200, 38400, 57600, 115200}) {
-        int master_fd = -1;
-        int slave_fd = -1;
-        char slave_name[256]{};
-        ASSERT_EQ(::openpty(&master_fd, &slave_fd, slave_name, nullptr, nullptr), 0);
+class SupportedBaudRatePtyTest : public ::testing::TestWithParam<int> {};
 
-        // Disable PTY echo before injecting startup noise so master does not
-        // read its own noise back.
-        termios tty{};
-        ASSERT_EQ(::tcgetattr(slave_fd, &tty), 0);
-        tty.c_lflag &= ~static_cast<tcflag_t>(ECHO | ICANON);
-        ASSERT_EQ(::tcsetattr(slave_fd, TCSANOW, &tty), 0);
+TEST_P(SupportedBaudRatePtyTest, FlushesStartupNoiseAndAcknowledgesCommand) {
+    const int baud = GetParam();
+    cdsl::test::PtyPair pty;
+    ASSERT_TRUE(pty.open());
 
-        // Send startup noise that should be flushed after init delay
-        const char noise[] = "BOOTING...\r\nREADY\r\n";
-        ASSERT_EQ(::write(master_fd, noise, sizeof(noise) - 1),
-                  static_cast<ssize_t>(sizeof(noise) - 1));
+    termios tty{};
+    ASSERT_EQ(::tcgetattr(pty.slave(), &tty), 0);
+    tty.c_lflag &= ~static_cast<tcflag_t>(ECHO | ICANON);
+    ASSERT_EQ(::tcsetattr(pty.slave(), TCSANOW, &tty), 0);
 
-        const auto cfg = make_cfg(slave_name, baud, 7);
-        std::thread responder([master_fd]() {
-            std::string received;
-            char ch = '\0';
-            while (::read(master_fd, &ch, 1) == 1) {
-                received.push_back(ch);
-                if (ch == '\n') {
-                    break;
-                }
+    const char noise[] = "BOOTING...\r\nREADY\r\n";
+    ASSERT_EQ(::write(pty.master(), noise, sizeof(noise) - 1),
+              static_cast<ssize_t>(sizeof(noise) - 1));
+
+    const auto cfg = make_cfg(pty.slave_name(), baud, 7);
+    std::thread responder([master_fd = pty.master()]() {
+        std::string received;
+        char ch = '\0';
+        while (::read(master_fd, &ch, 1) == 1) {
+            received.push_back(ch);
+            if (ch == '\n') {
+                break;
             }
-            EXPECT_EQ(received, "7 180.000000\n");
-            // CRLF terminated response
-            const std::string reply = "EXECUTED: 7 180.000000\r\n";
-            EXPECT_EQ(::write(master_fd, reply.data(), reply.size()),
-                      static_cast<ssize_t>(reply.size()));
-        });
+        }
+        EXPECT_EQ(received, "7 180.000000\n");
+        const std::string reply = "EXECUTED: 7 180.000000\r\n";
+        EXPECT_EQ(::write(master_fd, reply.data(), reply.size()),
+                  static_cast<ssize_t>(reply.size()));
+    });
 
-        testing::internal::CaptureStdout();
-        auto res = cdsl::hardware::send_command_with_delay(cfg, "BASE", 180.0f,
-                                                           std::chrono::milliseconds(30));
-        (void)testing::internal::GetCapturedStdout();
-        responder.join();
-        EXPECT_TRUE(res.has_value()) << "baud=" << baud << " err=" << res.error();
-
-        ::close(slave_fd);
-        ::close(master_fd);
-    }
+    cdsl::test::StreamCapture cap;
+    auto res =
+        cdsl::hardware::send_command_with_delay(cfg, "BASE", 180.0f, std::chrono::milliseconds(30));
+    (void)cap.finish();
+    responder.join();
+    EXPECT_TRUE(res.has_value()) << "baud=" << baud << " err=" << res.error();
 }
 
-TEST(HardwareArduinoTest, UnexpectedAndRejectedResponses) {
-    int master_fd = -1;
-    int slave_fd = -1;
-    char slave_name[256]{};
-    ASSERT_EQ(::openpty(&master_fd, &slave_fd, slave_name, nullptr, nullptr), 0);
+INSTANTIATE_TEST_SUITE_P(HardwareArduino, SupportedBaudRatePtyTest,
+                         ::testing::Values(9600, 19200, 38400, 57600, 115200),
+                         [](const ::testing::TestParamInfo<int>& info) {
+                             return "Baud" + std::to_string(info.param);
+                         });
 
-    const auto cfg = make_cfg(slave_name, 115200, 3);
+class ProtocolErrorResponseParamTest : public ::testing::TestWithParam<ProtocolErrorCase> {};
 
-    const auto run_with_reply = [&](const std::string& reply) {
-        std::thread responder([master_fd, reply]() {
-            char ch = '\0';
-            while (::read(master_fd, &ch, 1) == 1) {
-                if (ch == '\n') {
-                    break;
-                }
-            }
-            EXPECT_EQ(::write(master_fd, reply.data(), reply.size()),
-                      static_cast<ssize_t>(reply.size()));
-        });
-        testing::internal::CaptureStdout();
-        auto res = cdsl::hardware::send_command_with_delay(cfg, "BASE", 0.0f,
-                                                           std::chrono::milliseconds(10));
-        (void)testing::internal::GetCapturedStdout();
-        responder.join();
-        return res;
-    };
+TEST_P(ProtocolErrorResponseParamTest, FailsOnRejectedOrUnexpectedReply) {
+    const auto& param = GetParam();
+    cdsl::test::PtyPair pty;
+    ASSERT_TRUE(pty.open());
 
-    // REJECTED with CRLF
-    auto r1 = run_with_reply("REJECTED\r\n");
-    ASSERT_FALSE(r1.has_value());
-    EXPECT_EQ(r1.error(), "arduino rejected component 3 with value 0.000000");
-
-    // Missing trailing space after ID
-    auto r2 = run_with_reply("EXECUTED: 3\n");
-    ASSERT_FALSE(r2.has_value());
-    EXPECT_EQ(r2.error(), "unexpected Arduino response: \"EXECUTED: 3\"");
-
-    // Wrong component ID
-    auto r3 = run_with_reply("EXECUTED: 4 0.000000\n");
-    ASSERT_FALSE(r3.has_value());
-    EXPECT_EQ(r3.error(), "unexpected Arduino response: \"EXECUTED: 4 0.000000\"");
-
-    // Empty line
-    auto r4 = run_with_reply("\n");
-    ASSERT_FALSE(r4.has_value());
-    EXPECT_EQ(r4.error(), "unexpected Arduino response: \"\"");
-
-    ::close(slave_fd);
-    ::close(master_fd);
-}
-
-TEST(HardwareArduinoTest, PeerHangupDoesNotBusySpin) {
-    int master_fd = -1;
-    int slave_fd = -1;
-    char slave_name[256]{};
-    ASSERT_EQ(::openpty(&master_fd, &slave_fd, slave_name, nullptr, nullptr), 0);
-
-    const auto cfg = make_cfg(slave_name, 115200, 3);
-    std::thread killer([&]() {
+    const auto cfg = make_cfg(pty.slave_name(), 115200, 3);
+    std::thread responder([master_fd = pty.master(), reply = std::string(param.reply)]() {
         char ch = '\0';
         while (::read(master_fd, &ch, 1) == 1) {
             if (ch == '\n') {
                 break;
             }
         }
-        ::close(master_fd);
+        EXPECT_EQ(::write(master_fd, reply.data(), reply.size()),
+                  static_cast<ssize_t>(reply.size()));
+    });
+
+    cdsl::test::StreamCapture cap;
+    auto res =
+        cdsl::hardware::send_command_with_delay(cfg, "BASE", 0.0f, std::chrono::milliseconds(10));
+    (void)cap.finish();
+    responder.join();
+
+    ASSERT_FALSE(res.has_value());
+    EXPECT_EQ(res.error(), param.expected_error);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    HardwareArduino, ProtocolErrorResponseParamTest,
+    ::testing::Values(ProtocolErrorCase{"RejectedCrlf", "REJECTED\r\n",
+                                        "arduino rejected component 3 with value 0.000000"},
+                      ProtocolErrorCase{"MissingTrailingSpace", "EXECUTED: 3\n",
+                                        "unexpected Arduino response: \"EXECUTED: 3\""},
+                      ProtocolErrorCase{"WrongComponentId", "EXECUTED: 4 0.000000\n",
+                                        "unexpected Arduino response: \"EXECUTED: 4 0.000000\""},
+                      ProtocolErrorCase{"EmptyLine", "\n", "unexpected Arduino response: \"\""}),
+    ParamName<ProtocolErrorCase>);
+
+TEST(HardwareArduinoTest, PeerHangupDoesNotBusySpin) {
+    cdsl::test::PtyPair pty;
+    ASSERT_TRUE(pty.open());
+
+    const auto cfg = make_cfg(pty.slave_name(), 115200, 3);
+    std::thread killer([&]() {
+        char ch = '\0';
+        while (::read(pty.master(), &ch, 1) == 1) {
+            if (ch == '\n') {
+                break;
+            }
+        }
+        pty.close_master();
     });
 
     const auto start = std::chrono::steady_clock::now();
-    testing::internal::CaptureStdout();
+    cdsl::test::StreamCapture cap;
     auto res =
         cdsl::hardware::send_command_with_delay(cfg, "BASE", 45.0f, std::chrono::milliseconds(10));
-    (void)testing::internal::GetCapturedStdout();
+    (void)cap.finish();
     const auto elapsed = std::chrono::steady_clock::now() - start;
     killer.join();
-    ::close(slave_fd);
 
     ASSERT_FALSE(res.has_value());
-    // Must fail promptly on peer disconnect rather than spinning for the 5s
-    // response timeout
     EXPECT_LT(elapsed, std::chrono::seconds(2));
 }
 
 TEST(HardwareArduinoTest, ResponseTimeout) {
-    int master_fd = -1;
-    int slave_fd = -1;
-    char slave_name[256]{};
-    ASSERT_EQ(::openpty(&master_fd, &slave_fd, slave_name, nullptr, nullptr), 0);
+    cdsl::test::PtyPair pty;
+    ASSERT_TRUE(pty.open());
 
-    const auto cfg = make_cfg(slave_name, 115200, 3);
-    testing::internal::CaptureStdout();
+    const auto cfg = make_cfg(pty.slave_name(), 115200, 3);
+    cdsl::test::StreamCapture cap;
     auto res =
         cdsl::hardware::send_command_with_delay(cfg, "BASE", 45.0f, std::chrono::milliseconds(10));
-    (void)testing::internal::GetCapturedStdout();
-
-    ::close(slave_fd);
-    ::close(master_fd);
+    (void)cap.finish();
 
     ASSERT_FALSE(res.has_value());
     EXPECT_EQ(res.error(), "receive Arduino response: timed out waiting for Arduino response");

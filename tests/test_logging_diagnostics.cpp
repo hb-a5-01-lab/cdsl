@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <regex>
@@ -17,8 +16,20 @@
 
 namespace {
 
-TEST(LoggingTest, UninitializedAndClosedErrors) {
-    (void)cdsl::logging::close();
+class LoggingTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        (void)cdsl::logging::close();
+    }
+
+    void TearDown() override {
+        (void)cdsl::logging::close();
+    }
+
+    cdsl::test::TempDir tmp_;
+};
+
+TEST_F(LoggingTest, UninitializedAndClosedErrors) {
     EXPECT_TRUE(cdsl::logging::close().has_value());  // idempotent close
 
     auto res = cdsl::logging::log_it(true, "hello", {"set", "A", "1"});
@@ -26,14 +37,11 @@ TEST(LoggingTest, UninitializedAndClosedErrors) {
     EXPECT_EQ(res.error(), "logging not initialized: call Init first");
 }
 
-TEST(LoggingTest, InitAtCreatesDirectoriesAndIsIdempotent) {
-    (void)cdsl::logging::close();
-    cdsl::test::TempDir tmp;
-
-    const auto first_log = tmp.path() / "a" / "b" / "cdsl.log";
-    const auto second_log = tmp.path() / "other.log";
+TEST_F(LoggingTest, InitAtCreatesDirectoriesAndIsIdempotent) {
+    const auto first_log = tmp_.path() / "a" / "b" / "cdsl.log";
+    const auto second_log = tmp_.path() / "other.log";
     ASSERT_TRUE(cdsl::logging::init_at(first_log).has_value());
-    // Second init_at while open keeps first file (matches Go Init)
+    // Second init_at while open keeps first file.
     ASSERT_TRUE(cdsl::logging::init_at(second_log).has_value());
     ASSERT_TRUE(cdsl::logging::log_it(true, "msg1", {"print", "$A"}).has_value());
     ASSERT_TRUE(cdsl::logging::close().has_value());
@@ -41,8 +49,7 @@ TEST(LoggingTest, InitAtCreatesDirectoriesAndIsIdempotent) {
     EXPECT_TRUE(std::filesystem::exists(first_log));
     EXPECT_FALSE(std::filesystem::exists(second_log));
 
-    // Error when parent path is an existing regular file
-    const auto file_blocker = tmp.path() / "blocker";
+    const auto file_blocker = tmp_.path() / "blocker";
     {
         std::ofstream out(file_blocker);
         out << "x";
@@ -51,26 +58,17 @@ TEST(LoggingTest, InitAtCreatesDirectoriesAndIsIdempotent) {
     EXPECT_FALSE(err_res.has_value());
 }
 
-TEST(LoggingTest, InitUsesHomeAndFormatEntryIsValid) {
-    (void)cdsl::logging::close();
-    cdsl::test::TempDir tmp;
-    const char* prev_home = std::getenv("HOME");
-    std::string saved_home = prev_home ? prev_home : "";
-    ::setenv("HOME", tmp.path().c_str(), 1);
-
-    auto init_res = cdsl::logging::init();
-    if (prev_home) {
-        ::setenv("HOME", saved_home.c_str(), 1);
-    } else {
-        ::unsetenv("HOME");
+TEST_F(LoggingTest, InitUsesHomeAndFormatEntryIsValid) {
+    {
+        cdsl::test::ScopedEnvVar env_home("HOME", tmp_.path().string());
+        ASSERT_TRUE(cdsl::logging::init().has_value());
     }
 
-    ASSERT_TRUE(init_res.has_value()) << init_res.error();
     ASSERT_TRUE(cdsl::logging::log_it(true, "ok", {}).has_value());
     ASSERT_TRUE(cdsl::logging::log_it(false, "err [x]", {"move", "BASE", "10"}).has_value());
     ASSERT_TRUE(cdsl::logging::close().has_value());
 
-    const auto log_path = tmp.path() / ".local" / "share" / "cdsl" / "cdsl.log";
+    const auto log_path = tmp_.path() / ".local" / "share" / "cdsl" / "cdsl.log";
     ASSERT_TRUE(std::filesystem::exists(log_path));
     std::ifstream in(log_path);
     std::vector<std::string> lines;
@@ -85,8 +83,7 @@ TEST(LoggingTest, InitUsesHomeAndFormatEntryIsValid) {
     EXPECT_TRUE(std::regex_match(lines[0], ts_re)) << lines[0];
     EXPECT_NE(lines[1].find("][move BASE 10][FAILURE][err [x]]"), std::string::npos);
 
-    // Explicit format_entry test with known epoch timestamp
-    cdsl::logging::Log entry{
+    const cdsl::logging::Log entry{
         .timestamp =
             std::chrono::system_clock::time_point(std::chrono::milliseconds(1700000000123)),
         .success = false,
@@ -98,10 +95,8 @@ TEST(LoggingTest, InitUsesHomeAndFormatEntryIsValid) {
     EXPECT_NE(formatted.find("][wait -1][FAILURE][bad]"), std::string::npos);
 }
 
-TEST(LoggingTest, ConcurrentLogWrites) {
-    (void)cdsl::logging::close();
-    cdsl::test::TempDir tmp;
-    const auto log_path = tmp.path() / "concurrent.log";
+TEST_F(LoggingTest, ConcurrentLogWrites) {
+    const auto log_path = tmp_.path() / "concurrent.log";
     ASSERT_TRUE(cdsl::logging::init_at(log_path).has_value());
 
     std::vector<std::thread> threads;
@@ -129,53 +124,59 @@ TEST(LoggingTest, ConcurrentLogWrites) {
     EXPECT_EQ(count, 200);
 }
 
-struct ColorModeResetGuard {
-    ~ColorModeResetGuard() {
+class DiagnosticsTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        (void)cdsl::logging::close();
         chromix::set_color_mode(chromix::ColorMode::AUTO);
+    }
+
+    void TearDown() override {
+        chromix::set_color_mode(chromix::ColorMode::AUTO);
+        (void)cdsl::logging::close();
     }
 };
 
-TEST(DiagnosticsTest, FormatsDisplaysAndHandlesLoggingFailure) {
-    (void)cdsl::logging::close();
-    ColorModeResetGuard color_guard;
-
+TEST_F(DiagnosticsTest, FormatsAndDisplaysInstructions) {
     EXPECT_EQ(cdsl::core::format_instruction({}), "[]");
     EXPECT_EQ(cdsl::core::format_instruction({"printc"}), "[printc]");
     EXPECT_EQ(cdsl::core::format_instruction({"set", "A", "1"}), "[set A 1]");
 
-    testing::internal::CaptureStdout();
+    cdsl::test::StreamCapture cap;
     cdsl::core::display_instruction({"move", "BASE", "90"});
-    EXPECT_EQ(testing::internal::GetCapturedStdout(), "move BASE 90 \n");
+    const auto [out, err] = cap.finish();
+    EXPECT_EQ(out, "move BASE 90 \n");
+    EXPECT_TRUE(err.empty());
+}
 
-    // In ColorMode::AUTO, non-TTY captured streams suppress ANSI color codes.
+TEST_F(DiagnosticsTest, AutoColorModeSuppressesAnsiOnNonTtyAndReportsLoggingErrors) {
     chromix::set_color_mode(chromix::ColorMode::AUTO);
-    testing::internal::CaptureStdout();
-    testing::internal::CaptureStderr();
+
+    cdsl::test::StreamCapture cap;
     cdsl::core::diagnostics_success("ok", {"set", "A", "1"});
     cdsl::core::diagnostics_error("fail", {"bad"});
-    const std::string auto_out = testing::internal::GetCapturedStdout();
-    const std::string auto_err = testing::internal::GetCapturedStderr();
+    const auto [auto_out, auto_err] = cap.finish();
 
     EXPECT_EQ(auto_out, "[set A 1]: ok\n\n");
-    EXPECT_NE(auto_err.find("[bad]: fail\n\n"), std::string::npos);
     EXPECT_EQ(auto_out.find("\033["), std::string::npos);
+    EXPECT_NE(auto_err.find("[bad]: fail\n\n"), std::string::npos);
     EXPECT_EQ(auto_err.find("\033["), std::string::npos);
     EXPECT_NE(auto_err.find("Logging error: logging not initialized: call Init first"),
               std::string::npos);
+}
 
-    // When ANSI16 is forced, chromix emits green/red ANSI sequences and resets.
+TEST_F(DiagnosticsTest, ForcedAnsi16EmitsGreenAndRedSequences) {
     chromix::set_color_mode(chromix::ColorMode::ANSI16);
+
     std::ostringstream expected_ok;
     expected_ok << chromix::green << "[set A 1]: ok" << chromix::reset << "\n\n";
     std::ostringstream expected_err;
     expected_err << chromix::red << "[bad]: fail" << chromix::reset << "\n\n";
 
-    testing::internal::CaptureStdout();
-    testing::internal::CaptureStderr();
+    cdsl::test::StreamCapture cap;
     cdsl::core::diagnostics_success("ok", {"set", "A", "1"});
     cdsl::core::diagnostics_error("fail", {"bad"});
-    const std::string color_out = testing::internal::GetCapturedStdout();
-    const std::string color_err = testing::internal::GetCapturedStderr();
+    const auto [color_out, color_err] = cap.finish();
 
     EXPECT_EQ(color_out, expected_ok.str());
     EXPECT_NE(color_out.find("\033[92m"), std::string::npos);
