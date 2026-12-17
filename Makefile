@@ -56,7 +56,7 @@ test: check
 	cmake -G Ninja -S . -B $(BUILD_DIR) -DCMAKE_CXX_COMPILER=$(CXX) -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBUILD_TESTING=ON
 	cmake --build $(BUILD_DIR)
 	ln -sf $(BUILD_DIR)/compile_commands.json compile_commands.json
-	ctest --test-dir $(BUILD_DIR) --output-on-failure --verbose
+	./$(BUILD_DIR)/cdsl_tests --gtest_color=yes
 
 format:
 	@if command -v clang-format >/dev/null 2>&1; then \
