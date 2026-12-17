@@ -1,0 +1,16 @@
+CompileFlags:
+  CompilationDatabase: build
+  Compiler: clang++
+
+Diagnostics:
+  ClangTidy:
+    Add:
+      - bugprone-*
+      - clang-analyzer-*
+      - performance-*
+    Remove:
+      - bugprone-easily-swappable-parameters
+      - bugprone-implicit-widening-of-multiplication-result
+      - bugprone-unused-return-value
+      - performance-enum-size
+...

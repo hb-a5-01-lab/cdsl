@@ -1,9 +1,50 @@
 cmake_minimum_required(VERSION 3.20)
+
+# Default to the system Clang toolchain unless explicitly overridden by the user.
+if(NOT DEFINED CMAKE_CXX_COMPILER AND NOT DEFINED ENV{CXX})
+    find_program(CDSL_CLANGXX NAMES clang++)
+    if(CDSL_CLANGXX)
+        set(CMAKE_CXX_COMPILER "${CDSL_CLANGXX}" CACHE FILEPATH "C++ compiler" FORCE)
+    endif()
+endif()
+
+if(NOT DEFINED CMAKE_AR)
+    find_program(CDSL_LLVM_AR NAMES llvm-ar)
+    if(CDSL_LLVM_AR)
+        set(CMAKE_AR "${CDSL_LLVM_AR}" CACHE FILEPATH "Archiver" FORCE)
+    endif()
+endif()
+
+if(NOT DEFINED CMAKE_RANLIB)
+    find_program(CDSL_LLVM_RANLIB NAMES llvm-ranlib)
+    if(CDSL_LLVM_RANLIB)
+        set(CMAKE_RANLIB "${CDSL_LLVM_RANLIB}" CACHE FILEPATH "Ranlib" FORCE)
+    endif()
+endif()
+
 project(cdsl LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    find_program(CDSL_LLD NAMES ld.lld lld)
+    if(CDSL_LLD)
+        add_link_options(-fuse-ld=lld)
+    endif()
+endif()
+
+option(ENABLE_CLANG_TIDY "Run clang-tidy static analysis during build" OFF)
+if(ENABLE_CLANG_TIDY)
+    find_program(CDSL_CLANG_TIDY NAMES clang-tidy)
+    if(CDSL_CLANG_TIDY)
+        set(CMAKE_CXX_CLANG_TIDY "${CDSL_CLANG_TIDY}")
+    else()
+        message(WARNING "ENABLE_CLANG_TIDY is ON, but clang-tidy was not found.")
+    endif()
+endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PUGIXML REQUIRED IMPORTED_TARGET pugixml)

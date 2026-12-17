@@ -1,0 +1,14 @@
+---
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-unused-return-value,
+  -performance-enum-size
+WarningsAsErrors: ""
+HeaderFilterRegex: 'include/(core|custom_types|hardware|instructions|logging|runtime)/.*\.hpp$'
+FormatStyle: file
+...

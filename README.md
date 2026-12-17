@@ -22,25 +22,29 @@ The CDSL interpreter is written in **C++23** and provides an interactive termina
 
 Make sure the following tools and libraries are installed:
 
-- C++23 compiler (`g++` or `clang++`)
+- C++23 compiler (`clang++`, default system Clang toolchain)
 - CMake (>= 3.20)
 - Ninja (`ninja-build`)
 - Make
 - `pkg-config`
 - `pugixml` (`libpugixml-dev`)
 - GNU `readline` (`libreadline-dev`)
+- Clang tools (`lld`, `llvm`, `clang-format`, `clang-tidy`, `clangd`, optional for linking/formatting/linting)
 - GoogleTest (`libgtest-dev`, optional, for tests)
 
-| Command          | Description                                                              |
-| ---------------- | ------------------------------------------------------------------------ |
-| `make`           | Build CDSL (Release) with Ninja and initialize default config if absent. |
-| `make test`      | Build with Ninja and run the CTest/GoogleTest suite.                     |
-| `make check`     | Check that the required build tools are installed.                       |
-| `make clean`     | Remove `build/` and the built `cdsl` binary.                             |
-| `make rebuild`   | Clean and build the project from scratch.                                |
-| `make install`   | Install the `cdsl` binary to `~/.local/bin`.                             |
-| `make uninstall` | Remove the installed `cdsl` binary.                                      |
-| `make config`    | Create the default configuration file if it does not already exist.      |
+| Command             | Description                                                              |
+| ------------------- | ------------------------------------------------------------------------ |
+| `make`              | Build CDSL (Release) with `clang++` and Ninja, and initialize config.    |
+| `make test`         | Build with `clang++` + Ninja and run the CTest/GoogleTest suite.         |
+| `make check`        | Check that the required build tools are installed.                       |
+| `make format`       | Format C++ sources and headers with `clang-format`.                      |
+| `make format-check` | Verify formatting with `clang-format --dry-run --Werror`.                |
+| `make tidy`         | Run `clang-tidy` static analysis on C++ source files.                    |
+| `make clean`        | Remove `build/`, `compile_commands.json`, and the built `cdsl` binary.   |
+| `make rebuild`      | Clean and build the project from scratch.                                |
+| `make install`      | Install the `cdsl` binary to `~/.local/bin`.                             |
+| `make uninstall`    | Remove the installed `cdsl` binary.                                      |
+| `make config`       | Create the default configuration file if it does not already exist.      |
 
 You can also configure, build, and test directly with CMake and Ninja:
 
