@@ -12,10 +12,10 @@ namespace cdsl::logging {
 
 /// Structured representation of a single CDSL log entry.
 struct Log {
-    std::chrono::system_clock::time_point timestamp;
-    bool success = false;
-    std::string instruction_string;
-    std::string message;
+  std::chrono::system_clock::time_point timestamp;
+  bool success = false;
+  std::string instruction_string;
+  std::string message;
 };
 
 /// Returns the user's home directory, mirroring Go's os.UserHomeDir on Unix.

@@ -10,20 +10,20 @@
 namespace cdsl::core {
 
 struct ArduinoConfig {
-    std::string port;
-    int baud_rate = 0;
+  std::string port;
+  int baud_rate = 0;
 };
 
 struct ComponentConfig {
-    std::uint8_t id = 0;
-    std::int64_t min = 0;
-    std::int64_t max = 0;
-    std::int64_t default_value = 0;
+  std::uint8_t id = 0;
+  std::int64_t min = 0;
+  std::int64_t max = 0;
+  std::int64_t default_value = 0;
 };
 
 struct Config {
-    ArduinoConfig arduino;
-    std::unordered_map<std::string, ComponentConfig> components;
+  ArduinoConfig arduino;
+  std::unordered_map<std::string, ComponentConfig> components;
 };
 
 /// Loads ~/.config/cdsl/config.xml.
@@ -40,7 +40,8 @@ std::expected<bool, std::string> component_exists(const Config& config,
 std::expected<std::uint8_t, std::string> component_id(const Config& config,
                                                       std::string_view component_name);
 
-/// Reports whether value falls within the configured inclusive [min, max] limits.
+/// Reports whether value falls within the configured inclusive [min, max]
+/// limits.
 std::expected<bool, std::string> value_within_limits(const Config& config,
                                                      std::string_view component_name, float value);
 
